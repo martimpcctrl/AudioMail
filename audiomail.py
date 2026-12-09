@@ -33,6 +33,7 @@ import meetings
 import search_all
 import contacts_dialogs
 import release_notes
+import feeds_ui
 import app_lock
 from contacts import Contacts
 from common import data_dir
@@ -235,6 +236,7 @@ class TrayIcon(wx.adv.TaskBarIcon):
 
 
 class MainFrame(app_lock.AppLockMixin, release_notes.ReleaseNotesMixin, offline.OfflineMixin,
+                feeds_ui.FeedsMixin,
                 meetings.MeetingMixin,
                 search_all.SearchAllMixin,
                 inbox_extras.InboxExtrasMixin, views.ViewsMixin, organize.OrganizeMixin, wx.Frame):
@@ -332,6 +334,7 @@ class MainFrame(app_lock.AppLockMixin, release_notes.ReleaseNotesMixin, offline.
         self.Centre()
         self.apply_update_timer()
         self.reminder_timer.Start(15000)
+        self.init_feeds()
         wx.CallAfter(self.start)
         wx.CallLater(20000, self.prune_store_later)
         wx.CallLater(6000, self.offer_release_notes)
@@ -380,6 +383,7 @@ class MainFrame(app_lock.AppLockMixin, release_notes.ReleaseNotesMixin, offline.
             elif remove_api_key:
                 set_ai_api_key(self.cfg, selected_provider, None)
             old_autostart = self.setting("autostart")
+            old_feeds = [s["url"] for s in self.setting("feeds") or []]
             old_language = self.setting("ui_language")
             self.cfg.update(new)
             save_config(self.cfg)
@@ -395,6 +399,7 @@ class MainFrame(app_lock.AppLockMixin, release_notes.ReleaseNotesMixin, offline.
             self.apply_timer()
             self.apply_update_timer()
             self.apply_offline_settings(was_offline, clear_offline)
+            self.apply_feed_settings(old_feeds)
             if new["autostart"] != old_autostart and not set_autostart(new["autostart"]):
                 i18n.message_box("Não foi possível alterar o início com o Windows.",
                               "Aviso", wx.OK | wx.ICON_WARNING, self)
@@ -470,6 +475,7 @@ class MainFrame(app_lock.AppLockMixin, release_notes.ReleaseNotesMixin, offline.
         self.add(m, "Configurações\tCtrl+P", lambda e: self.open_settings())
         self.add(m, "Calendário", lambda e: self.open_reminders())
         self.add(m, "Contatos e grupos...", lambda e: self.open_contacts())
+        self.add(m, "Feeds RSS	Ctrl+Shift+N", lambda e: self.open_feeds())
         self.add(m, "Regras\tCtrl+Shift+G", lambda e: self.open_rules())
         self.add(m, "Remetentes bloqueados", lambda e: self.open_blocked())
         bar.Append(m, i18n.tr("&Ferramentas"))

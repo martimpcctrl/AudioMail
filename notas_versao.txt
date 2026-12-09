@@ -3,6 +3,13 @@
 Copiado das versões publicadas no GitHub (python release_notes.py --atualizar).
 Vai dentro do programa, para as notas aparecerem mesmo sem internet.
 
+## 1.0.20 · 9 de dezembro de 2026
+### Novidades
+
+- **Feeds RSS (Ferramentas, Feeds RSS, Ctrl+Shift+N):** leia as novidades de sites, blogs e portais de notícias dentro do AudioMail. Os itens abrem na mesma janela de leitura dos e-mails, com tradução, resumo com IA e links; Ctrl+Enter abre a notícia no navegador.
+- **Assinar e remover feeds (Configurações, seção Feeds RSS):** cole o endereço do feed ou só o do site, que o AudioMail acha o feed sozinho.
+- **Aviso de itens novos:** o AudioMail procura itens novos sozinho e avisa com notificação, som e fala. Dá para escolher de quanto em quanto tempo, ou desligar.
+
 ## 1.0.19 · 22 de novembro de 2026
 ### Novidades
 

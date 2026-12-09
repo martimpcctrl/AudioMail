@@ -19,6 +19,7 @@ import compose_extras as cx
 import providers
 import contacts as ct
 import settings_extras
+import feeds_ui
 from common import default_sound_path, get_ai_api_key, pick_sound_file, set_name
 
 
@@ -355,6 +356,7 @@ class SettingsDialog(wx.Dialog):
 
         # bloqueio com PIN, mensagens guardadas e assinatura da conta (antes no menu Ferramentas)
         self.extras = settings_extras.SettingsExtras(self, section, check, settings, info or {})
+        self.feed_settings = feeds_ui.FeedSettings(self, section, check, settings)
 
         scroll.SetSizer(content)
         outer.Add(scroll, 1, wx.EXPAND | wx.ALL, 8)
@@ -433,7 +435,7 @@ class SettingsDialog(wx.Dialog):
         sounds.play(self.effective_sound())
 
     def get_settings(self):
-        return dict(self.extras.values(), **{
+        return dict(self.extras.values(), **self.feed_settings.values(), **{
             "check_seconds": self.INTERVALS[self.interval.GetSelection()][0],
             "realtime": self.realtime.GetValue(),
             "notify": self.notify.GetValue(),
@@ -476,7 +478,7 @@ class ReadDialog(ai_features.AttachmentReaderMixin, wx.Dialog):
     def __init__(self, parent, title, text, attachments, announce, sections=None,
                  prefix="", translation=None, auto_translate=False, ai_summary=None,
                  links=None, unsubscribe=None, organize=False, flagged=False,
-                 invite_answer=False):
+                 invite_answer=False, reply=True):
         super().__init__(parent, title=i18n.tr(title),
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.result = None
@@ -542,8 +544,9 @@ class ReadDialog(ai_features.AttachmentReaderMixin, wx.Dialog):
             button("Aceitar convite", lambda e: self.finish("invite_accept"))
             button("Talvez", lambda e: self.finish("invite_tentative"))
             button("Recusar convite", lambda e: self.finish("invite_decline"))
-        button("Responder", lambda e: self.finish("reply"))
-        button("Responder a todos", lambda e: self.finish("replyall"))
+        if reply:
+            button("Responder", lambda e: self.finish("reply"))
+            button("Responder a todos", lambda e: self.finish("replyall"))
         if organize:
             button("Encaminhar", lambda e: self.finish("forward"))
         if translation and sections:

@@ -226,6 +226,17 @@ Ordem do Tab:
 - Os lembretes ficam salvos somente neste computador. Não há integração nem sincronização com o Google.
 - O AudioMail precisa estar aberto (pode ficar na bandeja) para avisar na hora marcada.
 
+## Feeds RSS
+Os feeds RSS trazem as novidades de sites, blogs e portais de notícias, sem precisar entrar em cada um.
+- Para assinar: Ferramentas, Configurações (Ctrl+P), seção Feeds RSS. Cole o endereço do feed no campo Endereço do feed ou do site e aperte Enter ou o botão Assinar. Se você colar o endereço de um site comum, o AudioMail procura o feed dele sozinho. Depois aperte Salvar.
+- Para remover: na mesma seção, escolha o feed na lista Feeds assinados e aperte Delete ou o botão Remover feed. Os itens guardados dele também saem.
+- Para ler: Ferramentas, Feeds RSS (Ctrl+Shift+N). Em cima fica a lista dos feeds, com quantos itens não lidos cada um tem; embaixo, os itens do feed escolhido, com estado, título e data.
+- Enter num feed vai para os itens dele. Enter num item abre o texto na mesma janela de leitura dos e-mails, com Traduzir, Resumir com IA e a lista de links. O primeiro link é a notícia completa no site.
+- Ctrl+Enter num item abre a notícia direto no navegador.
+- Ctrl+Shift+L marca o item como lido e Ctrl+Shift+U como não lido. O botão Marcar todos como lidos vale para o feed escolhido. F5 atualiza todos os feeds na hora.
+- O AudioMail procura itens novos sozinho (a cada hora, se você não mudar) e avisa com notificação, som e fala, por exemplo: Martim Alves: 1 item novo. Isso se muda em Configurações, seção Feeds RSS. Na primeira vez que um feed é assinado, os itens que ele já tinha entram como não lidos, sem aviso.
+- Com o AudioMail bloqueado pelo PIN, o aviso diz só Itens novos nos feeds.
+
 ## Configurações
 Aperte Alt e escolha Configurações, Preferências, ou use Ctrl+P. Dá para mudar:
 - o idioma da interface (aplicado ao reiniciar), o idioma para o qual as mensagens são traduzidas e a autorização da tradução;
@@ -239,7 +250,8 @@ Aperte Alt e escolha Configurações, Preferências, ou use Ctrl+P. Dá para mud
 - o tempo para desfazer o envio;
 - o bloqueio com PIN;
 - as mensagens guardadas no computador;
-- a assinatura só da conta que está aberta.
+- a assinatura só da conta que está aberta;
+- os feeds RSS assinados e os avisos de itens novos.
 Cada grupo de opções é um botão que abre e fecha: aperte Espaço nele para ver as opções.
 
 ## Bloqueio com PIN
@@ -302,9 +314,11 @@ Cada grupo de opções é um botão que abre e fecha: aperte Espaço nele para v
 - Ctrl+M: esconder na bandeja.
 - Ctrl+Shift+K: bloquear agora.
 - Ctrl+P: preferências.
+- Ctrl+Shift+N: feeds RSS.
 - F1: abrir este manual.
 - Ctrl+Q: sair de verdade.
 - Na escrita: Ctrl+Enter envia, Ctrl+S salva o rascunho, Ctrl+K abre os contatos, Ctrl+Shift+C mostra ou esconde Cópia e Cópia oculta, Ctrl+Shift+P abre as respostas prontas, Ctrl+Shift+I escreve com IA, Ctrl+V com arquivos copiados anexa os arquivos.
+- Nos feeds RSS: Enter abre o item, Ctrl+Enter abre no navegador, Ctrl+Shift+L e Ctrl+Shift+U marcam como lido e não lido, F5 atualiza.
 - Na leitura: Ctrl+L lê o anexo escolhido; Ctrl+P imprime; Ctrl+Enter abre o link da linha; Ctrl+R, Ctrl+Shift+R, Ctrl+Shift+F, Ctrl+S, Ctrl+E e Delete fazem o mesmo que na lista.
 
 ## Problemas comuns
@@ -320,4 +334,5 @@ Cada grupo de opções é um botão que abre e fecha: aperte Espaço nele para v
 - O AudioMail se conecta ao Gmail e às atualizações no GitHub (github.com/martimpcctrl/AudioMail).
 - Só quando você manda traduzir, ele envia o texto que você mandou traduzir ao serviço de tradução do Google, e antes pede a sua autorização.
 - Fora a tradução, as suas mensagens não passam por nenhum outro servidor.
+- Os feeds RSS são baixados direto de cada site que você assinou. A lista de feeds e os itens ficam só neste computador.
 - As mensagens guardadas para ler sem internet ficam só neste computador, criptografadas pelo Windows (veja Ler sem internet).

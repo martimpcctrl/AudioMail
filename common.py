@@ -60,6 +60,11 @@ DEFAULTS = {
     "undo_send_seconds": 10,  # segundos para desfazer o envio (0 desliga)
     "compose_show_cc": False, # mostrar Copia e Copia oculta ao escrever
     "quick_replies": [],      # respostas prontas [{"title", "text"}]
+    "feeds": [],              # feeds RSS assinados [{"url", "title"}]; os itens ficam em feeds.json
+    "feeds_check_minutes": 60, # procurar itens novos a cada N minutos (0 = só ao pedir)
+    "feeds_notify": True,     # notificação quando um feed tiver item novo
+    "feeds_sound": True,      # som quando um feed tiver item novo
+    "feeds_speak": True,      # falar quando um feed tiver item novo
 }
 
 
