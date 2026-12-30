@@ -52,7 +52,7 @@ class NotesTest(unittest.TestCase):
         self.assertEqual(rn.version_key("1.0.10") > rn.version_key("1.0.9"), True)
 
     def test_bundled_file_matches_format(self):
-        here = os.path.dirname(os.path.abspath(__file__))
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         versions = rn.parse(rn.load(here))
         self.assertTrue(versions, "notas_versao.txt precisa existir ao lado do programa")
         from version import APP_VERSION

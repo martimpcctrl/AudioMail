@@ -19,3 +19,6 @@ _backup/
 # Arquivos temporários do PyInstaller (têm caminhos deste computador)
 build_portatil/
 release/
+
+# Áudios pessoais (não vão para o GitHub)
+audios/

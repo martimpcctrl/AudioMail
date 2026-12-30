@@ -40,6 +40,12 @@ O `accessible-output2` é o que faz o programa falar pelo leitor de tela. Sem el
 
 Para compilar o executável portátil, rode `compilar.bat`. O manual completo está no programa (Ajuda, Abrir manual, F1) e no [LEIA-ME.txt](LEIA-ME.txt).
 
+Os testes ficam na pasta `testes`. Para rodar todos, na pasta do projeto:
+
+```
+python -m unittest discover -s testes
+```
+
 ## Privacidade
 
 O AudioMail não tem conta própria nem servidor que guarde os seus e-mails. A política de privacidade e os termos de uso aparecem no programa, na primeira vez que ele abre.
