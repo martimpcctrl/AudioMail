@@ -68,6 +68,10 @@ def assemble_portable(exe_path, out_root, version, manual_source):
     if not os.path.isfile(exe_path):
         raise BuildError("Não achei o executável: %s" % exe_path)
     folder = os.path.join(out_root, FOLDER)
+    data = os.path.join(folder, "dados")
+    if os.path.isdir(data) and set(os.listdir(data)) - {"LEIA-ME.txt"}:
+        # alguém usa o AudioMail desta pasta: apagar levaria as contas, os contatos e as configurações
+        raise BuildError("A pasta %s tem dados de uso do AudioMail e não foi mexida." % folder)
     shutil.rmtree(folder, ignore_errors=True)
     os.makedirs(os.path.join(folder, "dados"))
     shutil.copy2(exe_path, os.path.join(folder, "AudioMail.exe"))
@@ -130,7 +134,10 @@ def main(argv=None):
         print("Compilando o AudioMail %s (leva alguns minutos)..." % APP_VERSION)
         run(pyinstaller_command(collect_speech=collect))
         exe = os.path.join(HERE, WORK, "dist", "AudioMail.exe")
-    folder, zip_path = assemble_portable(exe, out_root, APP_VERSION, source)
+    # monta numa pasta só da compilação: a de saida_portatil pode estar em uso, com dados da pessoa
+    folder, staged = assemble_portable(exe, os.path.join(HERE, WORK, "pacote"), APP_VERSION, source)
+    zip_path = os.path.join(out_root, os.path.basename(staged))
+    os.replace(staged, zip_path)
     exe_zip = build_exe_zip(exe, out_root, APP_VERSION)
 
     print("\nPronto! Versão %s." % APP_VERSION)
