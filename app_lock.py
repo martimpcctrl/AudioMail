@@ -383,6 +383,9 @@ class AppLockMixin:
         self.contacts.save()
         self.scheduled.items = []
         self.scheduled.save()
+        self.snoozed.clear()       # só a lista: as mensagens continuam na pasta Adiadas do servidor
+        self.awaiting.clear()
+        self.last_code = None
         self.list.DeleteAllItems()
         self.choice.Clear()
         self.update_account_ui()

@@ -26,6 +26,9 @@ DEFAULTS = {
     "sound": True,           # tocar som
     "sound_file": "",        # vazio = som padrao
     "speak": True,           # falar pelo leitor de tela
+    "scam_warnings": True,   # avisar de sinais de golpe (nome e endereço, links)
+    "detect_codes": True,    # falar o código de verificação que chega por e-mail
+    "spell_language": "",    # idioma do corretor (F7 ao escrever); vazio = o da interface
     "keep_tray": True,       # fechar a janela deixa o programa na bandeja
     "minimize_tray": True,   # minimizar esconde na bandeja
     "start_hidden": False,   # abrir ja escondido

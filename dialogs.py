@@ -11,6 +11,11 @@ import message_text as mt
 import ai_features
 import clipboard_files
 import printing
+import boleto
+import codes
+import followup
+import message_tools
+import spell_ui
 import sounds
 import translator
 import i18n
@@ -317,6 +322,10 @@ class SettingsDialog(wx.Dialog):
         self.notify = check(panel, group, "Mostrar notificação quando chegar mensagem nova", "notify")
         self.sound = check(panel, group, "Tocar som quando chegar mensagem nova", "sound")
         self.speak = check(panel, group, "Falar com o leitor de tela quando chegar mensagem nova", "speak")
+        self.detect_codes = check(panel, group, "Falar o código de verificação que chega por e-mail",
+                                  "detect_codes")
+        self.scam_warnings = check(panel, group, "Avisar quando a mensagem tiver sinais de golpe",
+                                   "scam_warnings")
         label = i18n.tr("Som de notificação")
         group.Add(wx.StaticText(panel, label=label), 0, wx.LEFT | wx.TOP, 8)
         self.sound_text = set_name(wx.TextCtrl(panel, style=wx.TE_READONLY), label)
@@ -442,6 +451,8 @@ class SettingsDialog(wx.Dialog):
             "sound": self.sound.GetValue(),
             "sound_file": self.sound_file,
             "speak": self.speak.GetValue(),
+            "detect_codes": self.detect_codes.GetValue(),
+            "scam_warnings": self.scam_warnings.GetValue(),
             "keep_tray": self.keep_tray.GetValue(),
             "minimize_tray": self.minimize_tray.GetValue(),
             "start_hidden": self.start_hidden.GetValue(),
@@ -472,13 +483,13 @@ def unique_path(folder, name):
     return path
 
 
-class ReadDialog(ai_features.AttachmentReaderMixin, wx.Dialog):
+class ReadDialog(message_tools.ReadToolsMixin, ai_features.AttachmentReaderMixin, wx.Dialog):
     """Mostra uma mensagem (ou conversa) e permite responder e mexer nos anexos."""
 
     def __init__(self, parent, title, text, attachments, announce, sections=None,
                  prefix="", translation=None, auto_translate=False, ai_summary=None,
                  links=None, unsubscribe=None, organize=False, flagged=False,
-                 invite_answer=False, reply=True):
+                 invite_answer=False, reply=True, risky=None, add_reminder=None):
         super().__init__(parent, title=i18n.tr(title),
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.result = None
@@ -496,6 +507,9 @@ class ReadDialog(ai_features.AttachmentReaderMixin, wx.Dialog):
         self.summary_btn = None
         self.links = list(links or [])
         self.unsubscribe = unsubscribe   # funcao(parent) ou None
+        self.risky = risky or {}         # {link: aviso de golpe}
+        self.add_reminder = add_reminder  # funcao(titulo, datetime) para o lembrete do boleto
+        self.code = codes.find_code(title, "\n".join(b for _, b in sections or ())) if organize else ""
         self.link_to_open = None          # mailto: escolhido (o AudioMail abre a escrita)
         sizer = wx.BoxSizer(wx.VERTICAL)
 
@@ -530,7 +544,7 @@ class ReadDialog(ai_features.AttachmentReaderMixin, wx.Dialog):
             sizer.Add(lbl, 0, wx.LEFT, 10)
             sizer.Add(self.att_list, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 10)
 
-        row = wx.BoxSizer(wx.HORIZONTAL)
+        row = wx.WrapSizer(wx.HORIZONTAL)
 
         def button(label, handler, ident=wx.ID_ANY):
             b = wx.Button(self, ident, i18n.tr(label))
@@ -539,6 +553,8 @@ class ReadDialog(ai_features.AttachmentReaderMixin, wx.Dialog):
             row.Add(b, 0, wx.RIGHT, 8)
             return b
 
+        if self.code:
+            button(i18n.tr("Copiar código %s (Ctrl+Shift+F9)") % self.code, self.on_copy_code)
         if invite_answer:
             # convite de reunião: a resposta vai ao organizador e a reunião entra no Calendário
             button("Aceitar convite", lambda e: self.finish("invite_accept"))
@@ -562,14 +578,24 @@ class ReadDialog(ai_features.AttachmentReaderMixin, wx.Dialog):
             button("Abrir anexo", self.on_open_att)
             button("Salvar anexo", self.on_save_att)
             button("Salvar todos os anexos", self.on_save_all)
-        button("Imprimir (Ctrl+P)", self.on_print)
         table = []
+        if organize and (self.pdf_attachments() or boleto.find("\n".join(b for _, b in sections or ()))):
+            button("Dados do boleto (Ctrl+B)", self.on_boleto)
+            ident = wx.NewIdRef()
+            self.Bind(wx.EVT_MENU, self.on_boleto, id=ident)
+            table.append((wx.ACCEL_CTRL, ord("B"), ident))
+        if self.code:
+            ident = wx.NewIdRef()
+            self.Bind(wx.EVT_MENU, self.on_copy_code, id=ident)
+            table.append((wx.ACCEL_CTRL | wx.ACCEL_SHIFT, wx.WXK_F9, ident))
+        button("Imprimir (Ctrl+P)", self.on_print)
         ident = wx.NewIdRef()
         self.Bind(wx.EVT_MENU, self.on_print, id=ident)
         table.append((wx.ACCEL_CTRL, ord("P"), ident))
         if organize:
             button("Tirar estrela" if flagged else "Pôr estrela", lambda e: self.finish("star"))
             button("Arquivar", lambda e: self.finish("archive"))
+            button("Adiar", lambda e: self.finish("snooze"))
             button("Apagar", lambda e: self.finish("delete"))
             # os mesmos atalhos da janela principal, como nos programas de e-mail
             keys = [(wx.ACCEL_CTRL, ord("R"), "reply"),
@@ -577,6 +603,7 @@ class ReadDialog(ai_features.AttachmentReaderMixin, wx.Dialog):
                     (wx.ACCEL_CTRL | wx.ACCEL_SHIFT, ord("R"), "replyall"),
                     (wx.ACCEL_CTRL | wx.ACCEL_SHIFT, ord("F"), "forward"),
                     (wx.ACCEL_CTRL, ord("E"), "archive"),
+                    (wx.ACCEL_CTRL, ord("D"), "snooze"),
                     (wx.ACCEL_CTRL, ord("S"), "star"),
                     (wx.ACCEL_NORMAL, wx.WXK_DELETE, "delete")]
             for flags, code, what in keys:
@@ -590,7 +617,7 @@ class ReadDialog(ai_features.AttachmentReaderMixin, wx.Dialog):
                 table.append((flags, code, ident))
         self.SetAcceleratorTable(wx.AcceleratorTable(table))
         button("Fechar", None, wx.ID_CANCEL)
-        sizer.Add(row, 0, wx.ALL, 10)
+        sizer.Add(row, 0, wx.EXPAND | wx.ALL, 10)
         self.SetSizer(sizer)
         self.SetSize((780, 600))
         self.CentreOnParent()
@@ -623,6 +650,8 @@ class ReadDialog(ai_features.AttachmentReaderMixin, wx.Dialog):
             return
         if not mt.is_safe_link(url):
             self.announce("Este link não pode ser aberto.")
+            return
+        if not self.confirm_link(url):
             return
         try:
             opened = webbrowser.open(url)
@@ -962,14 +991,16 @@ class MyTicketsDialog(wx.Dialog):
 
 # ---------- escrita ----------
 
-class ComposeDialog(clipboard_files.PasteFilesMixin, ai_features.AIWriterMixin, wx.Dialog):
+class ComposeDialog(spell_ui.SpellMixin, clipboard_files.PasteFilesMixin, ai_features.AIWriterMixin, wx.Dialog):
     def __init__(self, parent, client, announce, to="", cc="", bcc="", subject="",
                  body="", in_reply_to=None, references=None, attachments=None, draft=None,
                  translation=None, contacts=None, replies=None, save_replies=None,
-                 show_cc=False, undo_seconds=0, ai=None):
+                 show_cc=False, undo_seconds=0, ai=None, follow_days=0, spell=None):
         super().__init__(parent, title=i18n.tr("Nova mensagem"),
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.ai = ai
+        self.spell = spell          # {"language", "interface", "save"} do corretor
+        self.sent_id = None         # Message-ID, quando a própria janela envia
         self.client = client
         self.announce = announce
         self.in_reply_to = in_reply_to
@@ -1043,7 +1074,10 @@ class ComposeDialog(clipboard_files.PasteFilesMixin, ai_features.AIWriterMixin, 
         row.Add(self.replies_btn, 0, wx.RIGHT, 8)
         self.ai_btn = wx.Button(self, label=i18n.tr("Escrever com IA (Ctrl+Shift+I)"))
         self.ai_btn.Bind(wx.EVT_BUTTON, self.on_ai_write)
-        row.Add(self.ai_btn, 0)
+        row.Add(self.ai_btn, 0, wx.RIGHT, 8)
+        self.spell_btn = wx.Button(self, label=i18n.tr("Verificar ortografia (F7)"))
+        self.spell_btn.Bind(wx.EVT_BUTTON, self.on_spell)
+        row.Add(self.spell_btn, 0)
         sizer.Add(row, 0, wx.LEFT | wx.TOP, 10)
 
         if translation:
@@ -1056,6 +1090,10 @@ class ComposeDialog(clipboard_files.PasteFilesMixin, ai_features.AIWriterMixin, 
             row.Add(self.translate_btn, 0, wx.RIGHT, 8)
             row.Add(self.undo_btn, 0)
             sizer.Add(row, 0, wx.LEFT | wx.TOP, 10)
+
+        self.follow = field("Avisar se ninguém responder", lambda: wx.Choice(
+            self, choices=[i18n.tr(followup.days_label(n)) for n in followup.DAYS]))
+        self.follow.SetSelection(followup.DAYS.index(follow_days) if follow_days in followup.DAYS else 0)
 
         self.send_btn = wx.Button(self, label=i18n.tr("Enviar"))
         self.schedule_btn = wx.Button(self, label=i18n.tr("Agendar envio"))
@@ -1085,8 +1123,10 @@ class ComposeDialog(clipboard_files.PasteFilesMixin, ai_features.AIWriterMixin, 
         self.Bind(wx.EVT_MENU, self.on_toggle_cc, id=self.cc_btn.GetId())
         self.Bind(wx.EVT_MENU, self.on_replies, id=self.replies_btn.GetId())
         self.Bind(wx.EVT_MENU, self.on_ai_write, id=self.ai_btn.GetId())
+        self.Bind(wx.EVT_MENU, self.on_spell, id=self.spell_btn.GetId())
         self.SetAcceleratorTable(wx.AcceleratorTable([
             wx.AcceleratorEntry(wx.ACCEL_CTRL | wx.ACCEL_SHIFT, ord("I"), self.ai_btn.GetId()),
+            wx.AcceleratorEntry(wx.ACCEL_NORMAL, wx.WXK_F7, self.spell_btn.GetId()),
             wx.AcceleratorEntry(wx.ACCEL_CTRL, wx.WXK_RETURN, self.send_btn.GetId()),
             wx.AcceleratorEntry(wx.ACCEL_CTRL, ord("S"), self.draft_btn.GetId()),
             wx.AcceleratorEntry(wx.ACCEL_CTRL, ord("K"), self.contacts_btn.GetId()),
@@ -1280,6 +1320,10 @@ class ComposeDialog(clipboard_files.PasteFilesMixin, ai_features.AIWriterMixin, 
                 self.subject.GetValue(), self.body.GetValue(),
                 self.in_reply_to, self.references, list(self.attach))
 
+    @property
+    def follow_days(self):
+        return followup.DAYS[max(0, self.follow.GetSelection())]
+
     def ready_to_send(self):
         """Confere destinatário e assunto antes de enviar ou agendar."""
         if not (self.to.GetValue().strip() or self.cc.GetValue().strip()
@@ -1326,7 +1370,7 @@ class ComposeDialog(clipboard_files.PasteFilesMixin, ai_features.AIWriterMixin, 
 
         def work():
             try:
-                self.client.send(*args)
+                self.sent_id = self.client.send(*args)
                 if draft:
                     try:
                         self.client.delete_permanent(*draft)

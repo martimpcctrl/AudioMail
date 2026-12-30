@@ -17,6 +17,7 @@ import contacts as ct
 import dialogs
 import i18n
 import outbox
+from pending_store import PendingStore
 import settings_extras
 
 boxes = []
@@ -278,6 +279,10 @@ class MainWindowTest(unittest.TestCase):
             f.contacts.set_contact("", "Ana", "ana@x.com")
             f.scheduled = outbox.Scheduled(tmp)
             f.scheduled.items = [{"x": 1}]
+            f.snoozed = PendingStore(os.path.join(tmp, "adiadas.json"))
+            f.awaiting = PendingStore(os.path.join(tmp, "aguardando.json"))
+            for store in (f.snoozed, f.awaiting):
+                store.add("eu@x.com", 1, subject="Segredo")
             f.stop_watcher = lambda acc: None
             f.update_account_ui = f.update_tray = lambda: None
             f._store = types.SimpleNamespace(clear=lambda: f.spoken.append("db apagado"))
@@ -290,6 +295,7 @@ class MainWindowTest(unittest.TestCase):
                 f.erase_for_forgotten_pin()
             finally:
                 common.save_config = real
+            self.assertEqual(f.snoozed.items + f.awaiting.items, [])
             self.assertEqual(f.cfg["accounts"], [])
             self.assertEqual(f.cfg["ai_api_keys_enc"], {})
             self.assertFalse(f.cfg["lock_enabled"])

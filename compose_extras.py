@@ -236,11 +236,18 @@ class QuickRepliesDialog(wx.Dialog):
 
 def ask_schedule(parent, initial=None):
     """Pergunta dia e hora do envio. Devolve um datetime futuro ou None."""
+    return ask_moment(parent, initial, title="Agendar envio", day_label="Dia do envio", ok_label="Agendar",
+                      note="A mensagem sai no horário escolhido se o AudioMail estiver aberto (pode estar na "
+                           "bandeja). Se estiver fechado, ela sai assim que você abrir o programa.")
+
+
+def ask_moment(parent, initial, title, day_label, ok_label, note):
+    """Pergunta um dia e uma hora. Devolve um datetime futuro ou None."""
     start = initial or (datetime.datetime.now() + datetime.timedelta(hours=1)).replace(
         minute=0, second=0, microsecond=0)
-    dlg = wx.Dialog(parent, title=i18n.tr("Agendar envio"))
+    dlg = wx.Dialog(parent, title=i18n.tr(title))
     sizer = wx.BoxSizer(wx.VERTICAL)
-    label = i18n.tr("Dia do envio")
+    label = i18n.tr(day_label)
     sizer.Add(wx.StaticText(dlg, label=label), 0, wx.LEFT | wx.TOP, 10)
     date = set_name(wx.adv.DatePickerCtrl(dlg, style=wx.adv.DP_DROPDOWN | wx.adv.DP_SHOWCENTURY), label)
     date.SetValue(wx.DateTime.FromDMY(start.day, start.month - 1, start.year))
@@ -253,12 +260,10 @@ def ask_schedule(parent, initial=None):
     row.Add(wx.StaticText(dlg, label=i18n.tr("Minuto")), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
     row.Add(minute)
     sizer.Add(row, 0, wx.ALL, 10)
-    note = wx.StaticText(dlg, label=i18n.tr(
-        "A mensagem sai no horário escolhido se o AudioMail estiver aberto (pode estar na bandeja). "
-        "Se estiver fechado, ela sai assim que você abrir o programa."))
+    note = wx.StaticText(dlg, label=i18n.tr(note))
     note.Wrap(420)
     sizer.Add(note, 0, wx.LEFT | wx.RIGHT, 10)
-    _buttons(dlg, sizer, [("Agendar", None, wx.ID_OK), ("Cancelar", None, wx.ID_CANCEL)])
+    _buttons(dlg, sizer, [(ok_label, None, wx.ID_OK), ("Cancelar", None, wx.ID_CANCEL)])
     dlg.SetSizerAndFit(sizer)
     dlg.CentreOnParent()
     date.SetFocus()

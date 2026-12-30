@@ -67,6 +67,14 @@ Ordem do Tab:
 - Apagar, arquivar, mover e spam funcionam como nos programas oficiais: a mensagem some da lista na hora, e você tem o mesmo tempo do desfazer envio para apertar Ctrl+Z e trazer de volta. Se o tempo estiver em zero, o AudioMail pergunta antes de apagar.
 - Na Lixeira, Delete apaga de vez e sempre pergunta antes.
 
+## Adiar mensagem
+- Ctrl+D na lista ou na leitura (ou Mensagem, Adiar): a mensagem some da caixa de entrada e volta, como não lida, na hora que você escolher.
+- As opções prontas são Daqui a 3 horas, Hoje à noite, Amanhã de manhã, Amanhã à tarde, Sábado, Segunda-feira e Daqui a uma semana. Escolher dia e hora serve para qualquer outra data.
+- Enquanto espera, a mensagem fica na pasta Adiadas da sua conta, então ela some também do celular e do site do provedor. Ctrl+Z desfaz.
+- Quando ela volta, o AudioMail avisa com notificação, som e fala.
+- Mensagem, Mensagens adiadas mostra a lista, com os botões Trazer de volta agora e Mudar a hora.
+- Quem traz a mensagem de volta é o AudioMail, então ele precisa estar aberto (pode ficar na bandeja). Se estiver fechado na hora, ela volta assim que você abrir o programa.
+
 ## Regras automáticas
 - Ferramentas, Regras (Ctrl+Shift+G). Uma regra olha cada mensagem nova da caixa de entrada.
 - Escolha o campo (Remetente, Assunto ou Destinatário) e o texto que ele deve conter. Exemplo: Remetente contém loja.com.
@@ -88,6 +96,28 @@ Ordem do Tab:
 - Confira o site de destino antes de abrir: se o e-mail diz que é do seu banco e o link vai para outro site, desconfie.
 - Um link de e-mail (mailto) abre uma mensagem nova no próprio AudioMail.
 
+## Aviso de golpe
+- Se uma mensagem tem sinais de golpe, a leitura começa com Atenção, possível golpe, e o motivo. O aviso também é falado.
+- O AudioMail avisa quando o nome do remetente é de uma empresa conhecida (bancos, Correios, Receita Federal, Mercado Livre e outras) mas o endereço não é dela; quando o nome mostra um endereço de e-mail diferente do verdadeiro; quando o link mostra um site e abre outro; e quando o servidor diz que o endereço de uma dessas empresas é falsificado.
+- Ao abrir um link suspeito, ele pergunta antes.
+- Na chegada de mensagem nova, a notificação também avisa se o nome não combina com o endereço.
+- É um aviso, não uma certeza: um golpe pode passar sem aviso, e uma mensagem verdadeira pode ser avisada por engano. Na dúvida, não use o link: entre no site ou no aplicativo da empresa por conta própria.
+- Tudo é conferido no seu computador. Para desligar: Configurações, Avisos de mensagens novas, Avisar quando a mensagem tiver sinais de golpe.
+
+## Código de verificação
+- Quando chega um e-mail com código de verificação, o AudioMail fala o código, um número de cada vez.
+- Ctrl+Shift+F9 copia o código. Durante 10 minutos o atalho funciona em qualquer programa, então dá para copiar e colar sem sair do navegador.
+- Depois disso, o mesmo atalho na lista procura o código na mensagem escolhida. Na leitura, aparece o botão Copiar código.
+- A mensagem continua como não lida. Com o AudioMail bloqueado pelo PIN, o código não é falado.
+- Para desligar: Configurações, Avisos de mensagens novas, Falar o código de verificação que chega por e-mail.
+
+## Boletos
+- Na leitura, o botão Dados do boleto (Ctrl+B) aparece quando a mensagem tem um boleto no texto ou um PDF anexado.
+- Ele mostra quem emitiu, o valor, o vencimento e a linha digitável. Vale para boletos de banco e para contas de luz, água, telefone e impostos.
+- Os botões copiam a linha digitável ou o valor, e criam um lembrete no Calendário, já sugerindo a véspera do vencimento às 9 horas.
+- O AudioMail confere os dígitos da linha, então um número copiado errado não aparece como boleto. Mas isso não garante que o boleto é verdadeiro: antes de pagar, confira no aplicativo do banco o nome de quem vai receber.
+- PDF com senha ou escaneado (só imagem) não dá para ler.
+
 ## Cancelar inscrição
 - Em e-mails de propaganda e newsletters aparece o botão Cancelar inscrição na leitura.
 - O AudioMail pergunta antes. Se o remetente aceita o cancelamento automático, o pedido é enviado na hora, sem abrir nada. Senão, ele manda o e-mail de cancelamento que o remetente pede, ou abre a página de cancelamento no navegador para você confirmar por lá.
@@ -104,6 +134,18 @@ Ordem do Tab:
 - Ctrl+S salva como rascunho na pasta Rascunhos do Gmail. Se você cancelar uma mensagem alterada, o programa pergunta se quer salvar.
 - Para continuar um rascunho, abra a pasta Rascunhos e aperte Enter nele.
 - A assinatura automática se define em Configurações e entra sozinha nas mensagens novas e nas respostas.
+
+## Corretor ortográfico
+- F7 na janela de escrever (ou o botão Verificar ortografia) percorre os erros do assunto e do texto. A mensagem que você está respondendo fica de fora.
+- Em cada erro, o AudioMail fala a palavra, soletra e diz as sugestões. O campo Trocar por já vem com a primeira: Enter troca e passa para o próximo erro. Tab leva à lista de sugestões e aos botões Trocar todas, Ignorar, Ignorar todas, Adicionar ao dicionário e Soletrar de novo.
+- Esc para a verificação; o que já foi trocado fica.
+- É o corretor do próprio Windows: o texto não sai do computador. Os idiomas são os instalados em Configurações do Windows, Hora e idioma, Idioma e região.
+
+## Aguardando resposta
+- Na janela de escrever, o campo Avisar se ninguém responder permite escolher um prazo de 1 a 30 dias. O prazo conta a partir do envio, inclusive nas mensagens agendadas.
+- Se ninguém responder até lá, o AudioMail avisa. Se responderem, ele não diz nada.
+- Mensagem, Aguardando resposta mostra a lista, com os botões Escrever de novo, Esperar mais 3 dias e Parar de esperar.
+- O AudioMail precisa estar aberto (pode ficar na bandeja) para avisar.
 
 ## Escrever com IA
 - Na escrita, Escrever com IA (Ctrl+Shift+I) pergunta o que você quer dizer, por exemplo "diz que aceito, mas só na sexta". A IA monta o texto e coloca no começo da mensagem para você revisar antes de enviar.
@@ -236,6 +278,10 @@ Os feeds RSS trazem as novidades de sites, blogs e portais de notícias, sem pre
 - Ctrl+Shift+L marca o item como lido e Ctrl+Shift+U como não lido. O botão Marcar todos como lidos vale para o feed escolhido. F5 atualiza todos os feeds na hora.
 - O AudioMail procura itens novos sozinho (a cada hora, se você não mudar) e avisa com notificação, som e fala, por exemplo: Martim Alves: 1 item novo. Isso se muda em Configurações, seção Feeds RSS. Na primeira vez que um feed é assinado, os itens que ele já tinha entram como não lidos, sem aviso.
 - Com o AudioMail bloqueado pelo PIN, o aviso diz só Itens novos nos feeds.
+- Podcasts: assine o feed do podcast do mesmo jeito. Os itens com áudio mostram a duração na coluna Episódio.
+- Ctrl+T toca o episódio dentro do AudioMail. Espaço toca e pausa, seta para a esquerda volta 15 segundos, seta para a direita avança 30, setas para cima e para baixo mudam o volume e T fala o tempo. Também dá para mudar a velocidade.
+- Ao fechar o tocador, o AudioMail guarda onde você parou e continua dali na próxima vez.
+- Ctrl+D baixa o episódio para o computador.
 
 ## Configurações
 Aperte Alt e escolha Configurações, Preferências, ou use Ctrl+P. Dá para mudar:
@@ -291,6 +337,8 @@ Cada grupo de opções é um botão que abre e fecha: aperte Espaço nele para v
 - Delete: apagar.
 - Ctrl+Shift+F: encaminhar.
 - Ctrl+E: arquivar.
+- Ctrl+D: adiar.
+- Ctrl+Shift+F9: copiar o código de verificação.
 - Ctrl+Shift+V: mover para a pasta.
 - Ctrl+J: spam ou não spam.
 - Ctrl+S: pôr ou tirar estrela.
@@ -317,9 +365,9 @@ Cada grupo de opções é um botão que abre e fecha: aperte Espaço nele para v
 - Ctrl+Shift+N: feeds RSS.
 - F1: abrir este manual.
 - Ctrl+Q: sair de verdade.
-- Na escrita: Ctrl+Enter envia, Ctrl+S salva o rascunho, Ctrl+K abre os contatos, Ctrl+Shift+C mostra ou esconde Cópia e Cópia oculta, Ctrl+Shift+P abre as respostas prontas, Ctrl+Shift+I escreve com IA, Ctrl+V com arquivos copiados anexa os arquivos.
-- Nos feeds RSS: Enter abre o item, Ctrl+Enter abre no navegador, Ctrl+Shift+L e Ctrl+Shift+U marcam como lido e não lido, F5 atualiza.
-- Na leitura: Ctrl+L lê o anexo escolhido; Ctrl+P imprime; Ctrl+Enter abre o link da linha; Ctrl+R, Ctrl+Shift+R, Ctrl+Shift+F, Ctrl+S, Ctrl+E e Delete fazem o mesmo que na lista.
+- Na escrita: Ctrl+Enter envia, Ctrl+S salva o rascunho, Ctrl+K abre os contatos, Ctrl+Shift+C mostra ou esconde Cópia e Cópia oculta, Ctrl+Shift+P abre as respostas prontas, Ctrl+Shift+I escreve com IA, F7 verifica a ortografia, Ctrl+V com arquivos copiados anexa os arquivos.
+- Nos feeds RSS: Enter abre o item, Ctrl+Enter abre no navegador, Ctrl+Shift+L e Ctrl+Shift+U marcam como lido e não lido, Ctrl+T toca o episódio, Ctrl+D baixa o episódio, F5 atualiza.
+- Na leitura: Ctrl+D adia; Ctrl+B mostra os dados do boleto; Ctrl+L lê o anexo escolhido; Ctrl+P imprime; Ctrl+Enter abre o link da linha; Ctrl+R, Ctrl+Shift+R, Ctrl+Shift+F, Ctrl+S, Ctrl+E e Delete fazem o mesmo que na lista.
 
 ## Problemas comuns
 - Não consegui entrar: confira se é a senha de app e não a senha normal, e se a verificação em duas etapas está ligada. Se mudou a senha do Google, as senhas de app antigas deixam de valer: crie outra.

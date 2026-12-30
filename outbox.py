@@ -46,12 +46,12 @@ class Scheduled:
             json.dump(self.items, f, ensure_ascii=False, indent=1)
         os.replace(tmp, self.path)
 
-    def add(self, account, fields, when, draft=None):
+    def add(self, account, fields, when, draft=None, follow_days=0):
         """Agenda. ``fields`` é um dict com FIELDS; ``when`` é o horário (epoch)."""
         ident = uuid.uuid4().hex
         item = {name: fields.get(name) for name in FIELDS}
         item.update({"id": ident, "account": account, "when": float(when), "draft": draft,
-                     "retry_at": 0, "error": ""})
+                     "retry_at": 0, "error": "", "follow_days": follow_days})
         copies = []
         for path in fields.get("attachments") or []:
             target_dir = os.path.join(self.files, ident)

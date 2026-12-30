@@ -123,8 +123,9 @@ def parse_date(text):
 def parse_feed(data, base_url=""):
     """Entende RSS 2.0, RSS 1.0 (RDF) e Atom.
 
-    Devolve {"title", "link", "items": [{"id", "title", "link", "date", "summary"}]};
-    ``summary`` é o HTML (ou texto) do item. FeedError se não for um feed."""
+    Devolve {"title", "link", "items": [{"id", "title", "link", "date", "summary",
+    "audio", "duration"}]}; ``summary`` é o HTML (ou texto) do item e ``audio``, o endereço do
+    episódio nos podcasts. FeedError se não for um feed."""
     if isinstance(data, str):
         data = data.encode("utf-8")
     # nada de DOCTYPE com entidades (o feed não precisa disso)
@@ -153,6 +154,7 @@ def parse_feed(data, base_url=""):
                 "link": link or (guid if guid.startswith("http") else ""),
                 "date": parse_date(_text(node, "pubdate", "date", "published", "updated")),
                 "summary": _inner_xml(summary_node),
+                "audio": _audio(node), "duration": parse_duration(_text(node, "duration")),
             })
     elif kind == "feed":
         feed["title"] = _text(root, "title")
@@ -170,6 +172,7 @@ def parse_feed(data, base_url=""):
                 "link": link,
                 "date": parse_date(_text(node, "published", "updated")),
                 "summary": _inner_xml(content),
+                "audio": _audio(node), "duration": parse_duration(_text(node, "duration")),
             })
     else:
         raise FeedError("Este endereço não é um feed RSS ou Atom.")
@@ -177,10 +180,37 @@ def parse_feed(data, base_url=""):
         item["title"] = _clean_title(item["title"]) or "(sem título)"
         if item["link"] and base_url:
             item["link"] = urllib.parse.urljoin(base_url, item["link"])
+        if item["audio"] and base_url:
+            item["audio"] = urllib.parse.urljoin(base_url, item["audio"])
     if feed["link"] and base_url:
         feed["link"] = urllib.parse.urljoin(base_url, feed["link"])
     feed["title"] = _clean_title(feed["title"])
     return feed
+
+
+_AUDIO_FILE = re.compile(r"\.(mp3|m4a|aac|ogg|opus|wav)(?:[?#]|$)", re.I)
+
+
+def _audio(node):
+    """O endereço do áudio do item: <enclosure> do RSS ou <link rel="enclosure"> do Atom."""
+    for child in node:
+        name = _local(child.tag)
+        if name == "enclosure" or (name == "link" and (child.get("rel") or "").lower() == "enclosure"):
+            url = (child.get("url") or child.get("href") or "").strip()
+            if url and ((child.get("type") or "").lower().startswith("audio/") or _AUDIO_FILE.search(url)):
+                return url
+    return ""
+
+
+def parse_duration(text):
+    """Segundos de '1:02:03', '62:03' ou '3723'; 0 se não der para entender."""
+    parts = (text or "").strip().split(".")[0].split(":")
+    if not 1 <= len(parts) <= 3 or not all(p.isdigit() for p in parts):
+        return 0
+    total = 0
+    for p in parts:
+        total = total * 60 + int(p)
+    return total
 
 
 def _atom_link(node):
@@ -274,7 +304,7 @@ def merge_items(old_items, new_items, first_time=False):
             continue
         if item["id"] in known:
             kept = dict(known.pop(item["id"]))
-            for key in ("title", "link", "date", "summary"):
+            for key in ("title", "link", "date", "summary", "audio", "duration"):
                 if item.get(key):
                     kept[key] = item[key]
             merged.append(kept)
@@ -347,6 +377,13 @@ class FeedStore:
             for item in self.data.get(url, {}).get("items", []):
                 if item["id"] in ids:
                     item["read"] = read
+
+    def set_position(self, url, ident, seconds):
+        """Onde a pessoa parou de ouvir o episódio."""
+        with self.lock:
+            for item in self.data.get(url, {}).get("items", []):
+                if item["id"] == ident:
+                    item["position"] = seconds
 
     def mark_all_read(self, url):
         with self.lock:

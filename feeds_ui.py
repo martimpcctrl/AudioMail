@@ -13,6 +13,7 @@ import feeds as fd
 import i18n
 import mail_core as mc
 import message_text as mt
+import podcast
 import sounds
 import speech
 from common import data_dir, save_config, set_name
@@ -53,6 +54,13 @@ def item_text(item, feed_title):
             # os "[link N]" do texto andam uma casa por causa do link da notícia no começo
             body = mt.LINK_MARK.sub(lambda m: "[link %d]" % (int(m.group(1)) + 1), body)
     return "\n".join(head), body or i18n.tr("(item sem texto; use Abrir no navegador)"), links
+
+
+def episode_text(item):
+    """Coluna Episódio: a duração, ou só 'Áudio' quando o feed não diz."""
+    if not item.get("audio"):
+        return ""
+    return podcast.clock(item["duration"]) if item.get("duration") else i18n.tr("Áudio")
 
 
 def open_in_browser(parent, url, announce=None):
@@ -100,14 +108,18 @@ class FeedsDialog(wx.Dialog):
         self.item_list.InsertColumn(0, i18n.tr("Estado"), width=90)
         self.item_list.InsertColumn(1, i18n.tr("Título"), width=440)
         self.item_list.InsertColumn(2, i18n.tr("Data"), width=140)
+        self.item_list.InsertColumn(3, i18n.tr("Episódio"), width=100)
         sizer.Add(self.item_list, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 10)
 
         self.status = wx.StaticText(self, label="")
         sizer.Add(self.status, 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
 
         row = wx.WrapSizer(wx.HORIZONTAL)
+        self.audio_buttons = []
         for text, handler in (("Abrir (Enter)", lambda e: self.open_item()),
                               ("Abrir no navegador (Ctrl+Enter)", lambda e: self.open_item_browser()),
+                              ("Tocar episódio (Ctrl+T)", lambda e: self.play_item()),
+                              ("Baixar episódio (Ctrl+D)", lambda e: self.download_item()),
                               ("Marcar como lido (Ctrl+Shift+L)", lambda e: self.mark_item(True)),
                               ("Marcar como não lido (Ctrl+Shift+U)", lambda e: self.mark_item(False)),
                               ("Marcar todos como lidos", lambda e: self.mark_all()),
@@ -115,14 +127,17 @@ class FeedsDialog(wx.Dialog):
             b = wx.Button(self, label=i18n.tr(text))
             b.Bind(wx.EVT_BUTTON, handler)
             row.Add(b, 0, wx.RIGHT | wx.BOTTOM, 8)
+            if "episódio" in text:
+                self.audio_buttons.append(b)
         row.Add(wx.Button(self, wx.ID_CANCEL, i18n.tr("Fechar")), 0, wx.RIGHT | wx.BOTTOM, 8)
-        sizer.Add(row, 0, wx.ALL, 10)
+        sizer.Add(row, 0, wx.EXPAND | wx.ALL, 10)
 
         self.feed_list.Bind(wx.EVT_LISTBOX, lambda e: self.fill_items())
         self.feed_list.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self.item_list.SetFocus())
         self.feed_list.Bind(wx.EVT_KEY_DOWN, self.on_feed_key)
         self.item_list.Bind(wx.EVT_LIST_ITEM_ACTIVATED, lambda e: self.open_item())
         self.item_list.Bind(wx.EVT_KEY_DOWN, self.on_item_key)
+        self.item_list.Bind(wx.EVT_LIST_ITEM_SELECTED, lambda e: self.update_audio_buttons())
         f5 = wx.NewIdRef()
         self.Bind(wx.EVT_MENU, lambda e: self.refresh(), id=f5)
         self.SetAcceleratorTable(wx.AcceleratorTable([(wx.ACCEL_NORMAL, wx.WXK_F5, f5)]))
@@ -163,13 +178,20 @@ class FeedsDialog(wx.Dialog):
             self.item_list.InsertItem(n, i18n.tr("Lido") if item.get("read") else i18n.tr("Não lido"))
             self.item_list.SetItem(n, 1, item.get("title", ""))
             self.item_list.SetItem(n, 2, fd.format_date(item.get("date", "")))
+            self.item_list.SetItem(n, 3, episode_text(item))
             if item["id"] == keep_id:
                 selected = n
         if self.items:
             self.item_list.SetItemState(selected, wx.LIST_STATE_SELECTED | wx.LIST_STATE_FOCUSED,
                                         wx.LIST_STATE_SELECTED | wx.LIST_STATE_FOCUSED)
             self.item_list.EnsureVisible(selected)
+        self.update_audio_buttons()
         self.show_status()
+
+    def update_audio_buttons(self):
+        _, item = self.selected_item()
+        for b in self.audio_buttons:
+            b.Enable(bool(item and item.get("audio")))
 
     def show_status(self):
         sub = self.current_sub()
@@ -205,6 +227,9 @@ class FeedsDialog(wx.Dialog):
         key = evt.GetKeyCode()
         if key in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and evt.ControlDown():
             self.open_item_browser()
+            return
+        if evt.GetModifiers() == wx.MOD_CONTROL and key in (ord("T"), ord("D")):
+            self.play_item() if key == ord("T") else self.download_item()
             return
         if evt.ControlDown() and evt.ShiftDown() and key in (ord("L"), ord("U")):
             self.mark_item(key == ord("L"))
@@ -245,6 +270,48 @@ class FeedsDialog(wx.Dialog):
         open_in_browser(self, item.get("link"), self.frame.announce)
         if not item.get("read"):
             self.set_read(item, True)
+
+    def episode(self):
+        """``(feed, item)`` do episódio escolhido, ou None (avisando por quê)."""
+        _, item = self.selected_item()
+        if item is None:
+            _say(self.frame.announce, "Nenhum item escolhido.")
+        elif not item.get("audio"):
+            _say(self.frame.announce, "Este item não tem áudio.")
+        else:
+            return self.current_sub(), item
+        return None
+
+    def play_item(self):
+        chosen = self.episode()
+        if not chosen:
+            return
+        sub, item = chosen
+
+        def save_position(seconds):
+            self.store.set_position(sub["url"], item["id"], seconds)
+            self.frame.save_feed_store()
+
+        if not item.get("read"):
+            self.set_read(item, True)
+        try:
+            dlg = podcast.PlayerDialog(self, item.get("title", ""), item["audio"], self.frame.announce,
+                                       item.get("position", 0), save_position)
+        except NotImplementedError:
+            i18n.message_box("Este Windows não tem o reprodutor de mídia. Use Baixar episódio.",
+                             "Tocar episódio", wx.OK | wx.ICON_WARNING, self)
+            return
+        dlg.ShowModal()
+        dlg.Destroy()
+        self.fill_items(keep_id=item["id"])     # para o próximo Tocar saber onde parou
+        self.item_list.SetFocus()
+
+    def download_item(self):
+        chosen = self.episode()
+        if chosen:
+            podcast.download_dialog(self, chosen[1].get("title", ""), chosen[1]["audio"], USER_AGENT,
+                                    self.frame.announce)
+            self.item_list.SetFocus()
 
     def mark_item(self, read):
         _, item = self.selected_item()

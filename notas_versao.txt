@@ -3,6 +3,17 @@
 Copiado das versões publicadas no GitHub (python release_notes.py --atualizar).
 Vai dentro do programa, para as notas aparecerem mesmo sem internet.
 
+## 1.0.21 · 30 de dezembro de 2026
+### Novidades
+
+- **Adiar mensagem (Ctrl+D):** a mensagem some da caixa de entrada e volta, como não lida, na hora que você escolher. Enquanto isso ela fica na pasta Adiadas da sua conta. O AudioMail precisa estar aberto (pode ser na bandeja) para trazê-la de volta.
+- **Aviso de golpe:** o AudioMail avisa quando o nome do remetente é de uma empresa conhecida mas o endereço não é dela, e quando um link mostra um site e abre outro. Antes de abrir um link suspeito, ele pergunta.
+- **Código de verificação (Ctrl+Shift+F9):** quando chega um código por e-mail, o AudioMail fala o código, um número de cada vez. O atalho copia, e por 10 minutos funciona em qualquer programa.
+- **Corretor ortográfico (F7 ao escrever):** percorre os erros, soletra a palavra e dá as sugestões. Usa o corretor do Windows, sem enviar o texto a ninguém.
+- **Aguardando resposta:** na janela de escrever, escolha um prazo em Avisar se ninguém responder, e o AudioMail avisa se a resposta não chegar.
+- **Dados do boleto (Ctrl+B na leitura):** mostra o valor, o vencimento e a linha digitável do boleto que está no texto ou no PDF, copia e cria um lembrete.
+- **Podcasts nos feeds RSS (Ctrl+T toca, Ctrl+D baixa):** ouça os episódios dentro do AudioMail, com velocidade, volume e continuação de onde você parou.
+
 ## 1.0.20 · 9 de dezembro de 2026
 ### Novidades
 

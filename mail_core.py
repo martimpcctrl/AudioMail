@@ -416,6 +416,7 @@ def parse_full_message(raw_bytes, uid):
         "references": _h(msg, "References"),
         "body": body.replace("\r\n", "\n").strip(),
         "links": links,
+        "auth_results": _h(msg, "Authentication-Results"),   # o de cima: o do próprio servidor
         "list_unsubscribe": _h(msg, "List-Unsubscribe"),
         "list_unsubscribe_post": _h(msg, "List-Unsubscribe-Post"),
         "attachments": attachments,
@@ -931,6 +932,111 @@ class MailClient:
                 return item[1]
         raise MailError("Mensagem não encontrada.")
 
+    def peek_message(self, folder_raw, uid, size=200000):
+        """O começo da mensagem, sem marcar como lida (para procurar o código de verificação)."""
+        with self.lock:
+            self._ensure()
+            self._select(folder_raw)
+            typ, data = self.imap.uid("FETCH", uid, "(BODY.PEEK[]<0.%d>)" % size)
+        raw = next((item[1] for item in data or [] if isinstance(item, tuple)), None)
+        if typ != "OK" or raw is None:
+            raise MailError("Falha ao abrir a mensagem.")
+        return parse_full_message(raw, uid)
+
+    def message_ids(self, folder_raw, uids):
+        """{uid: Message-ID}. É o que identifica a mensagem depois que ela muda de pasta."""
+        with self.lock:
+            self._ensure()
+            self._select(folder_raw)
+            typ, data = self.imap.uid("FETCH", ",".join(uids), "(BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])")
+        if typ != "OK":
+            raise MailError("Falha ao ler os cabeçalhos.")
+        out = {}
+        for uid, item in parse_fetch_items(data).items():
+            for header in item["parts"].values():
+                ident = _h(message_from_bytes(header, policy=policy.default), "Message-ID").strip()
+                if ident:
+                    out[uid] = ident
+        return out
+
+    def search_header(self, folder_raw, header, value):
+        """UIDs das mensagens da pasta em que o cabeçalho contém o valor."""
+        with self.lock:
+            self._ensure()
+            self._select(folder_raw)
+            typ, data = self.imap.uid("SEARCH", None, "HEADER", header, quote_folder(value))
+        if typ != "OK":
+            raise MailError("Falha na busca.")
+        return [u.decode() for u in data[0].split()] if data and data[0] else []
+
+    def folder_named(self, name, create=False):
+        """A pasta com esse nome (como a pessoa vê), ou None; ``create`` cria se faltar."""
+        for f in self.folders:
+            if decode_imap_utf7(f["raw"]).lower() == name.lower():
+                return f["raw"]
+        return self.create_folder(name) if create else None
+
+    def snooze(self, folder_raw, uids, name, before_move):
+        """Guarda as mensagens na pasta das adiadas. ``before_move([Message-ID])`` roda antes de
+        mover, para que nada fique lá sem hora de voltar."""
+        with self.lock:
+            ids = self.message_ids(folder_raw, uids)
+            if len(ids) < len(uids):
+                raise MailError("Esta mensagem não tem identificação e não pode ser adiada.")
+            dest = self.folder_named(name, create=True)
+            before_move([ids[u] for u in uids])
+            self.move(folder_raw, uids, dest)
+
+    def unsnooze(self, name, message_id):
+        """Traz uma adiada de volta, como não lida. Devolve o UID novo na caixa de entrada,
+        ou None se ela não está mais na pasta das adiadas."""
+        with self.lock:
+            self.list_folders()
+            source = self.folder_named(name)
+            uids = self.search_header(source, "Message-ID", message_id) if source else []
+            if not uids:
+                return None
+            for uid in uids:
+                self.set_seen(source, uid, False)
+            self.move(source, uids, "INBOX")
+            self.selected = None        # abre de novo, para a busca já ver a que chegou
+            back = self.search_header("INBOX", "Message-ID", message_id)
+            return back[-1] if back else ""
+
+    def has_reply(self, message_id, recipients, subject, since):
+        """Alguém respondeu à mensagem enviada? Procura pela identificação da mensagem e,
+        para programas que não a repetem, pelo remetente com o mesmo assunto."""
+        wanted = {a.lower() for a in recipients}
+        subject = normalize_subject(subject).lower()
+        for f in list(self.folders):
+            if f["flags"] & {"\\drafts", "\\junk", "\\trash", "\\sent"}:
+                continue
+            try:
+                uids = []
+                if message_id:
+                    uids = self.search_header(f["raw"], "In-Reply-To", message_id) or \
+                        self.search_header(f["raw"], "References", message_id)
+                if uids and any(self._from_other(m) for m in self._headers_locked(f["raw"], uids)):
+                    return True
+                if f["raw"].upper() != "INBOX" or not subject:
+                    continue
+                for addr in wanted:
+                    for m in self._headers_locked(f["raw"], self.search_header(f["raw"], "From", addr)[-50:]):
+                        if m["ts"] >= since and normalize_subject(m["subject"]).lower() == subject:
+                            return True
+            except MailError:
+                continue        # uma pasta que não abre não impede de olhar as outras
+        return False
+
+    def _from_other(self, m):
+        return parseaddr(m["from_raw"])[1].lower() != self.email.lower()
+
+    def _headers_locked(self, folder_raw, uids):
+        with self.lock:
+            self._ensure()
+            self._select(folder_raw)
+            return self._headers_for([u.encode() for u in uids])
+
     def fetch_message(self, folder_raw, uid):
         return parse_full_message(self.fetch_raw(folder_raw, uid), uid)
 
@@ -1066,6 +1172,7 @@ class MailClient:
                                         in_reply_to, references, attachments)
         self._deliver(msg, recipients)
         self._save_sent_copy(msg)
+        return str(msg["Message-ID"])
 
     def send_calendar_reply(self, to, subject, body, ics):
         """Responde a um convite: texto comum e, junto, a resposta que o calendário

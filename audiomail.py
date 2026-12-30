@@ -35,6 +35,10 @@ import contacts_dialogs
 import release_notes
 import feeds_ui
 import app_lock
+import followup
+import message_tools
+import scam
+import snooze
 from contacts import Contacts
 from common import data_dir
 from common import (DEFAULTS, config_path, default_sound_path, find_account, forget_password,
@@ -78,6 +82,7 @@ class Account:
         self.loading_snippets = False
         self.loading_more = False
         self.offline = False         # sem conexão: mostrando o que está guardado no computador
+        self.returned = set()        # UIDs de adiadas que acabaram de voltar (sem regras nem aviso de nova)
         self.pending_login = None    # entrada que ficou para quando a internet voltar
 
 
@@ -237,6 +242,7 @@ class TrayIcon(wx.adv.TaskBarIcon):
 
 class MainFrame(app_lock.AppLockMixin, release_notes.ReleaseNotesMixin, offline.OfflineMixin,
                 feeds_ui.FeedsMixin,
+                snooze.SnoozeMixin, followup.FollowUpMixin, message_tools.MessageToolsMixin,
                 meetings.MeetingMixin,
                 search_all.SearchAllMixin,
                 inbox_extras.InboxExtrasMixin, views.ViewsMixin, organize.OrganizeMixin, wx.Frame):
@@ -448,6 +454,7 @@ class MainFrame(app_lock.AppLockMixin, release_notes.ReleaseNotesMixin, offline.
         self.add(m, "Traduzir mensagem\tCtrl+T", lambda e: self.open_selected(auto_translate=True))
         m.AppendSeparator()
         self.add(m, "Arquivar\tCtrl+E", lambda e: self.archive_selected())
+        self.add(m, "Adiar...\tCtrl+D", lambda e: self.snooze_selected())
         self.add(m, "Mover para a pasta...\tCtrl+Shift+V", lambda e: self.move_selected())
         self.add(m, "Marcar como spam ou não spam\tCtrl+J", lambda e: self.spam_selected())
         self.add(m, "Apagar\tDel", lambda e: self.on_delete_key())
@@ -462,7 +469,10 @@ class MainFrame(app_lock.AppLockMixin, release_notes.ReleaseNotesMixin, offline.
         self.add(m, "Criar regra a partir desta mensagem", lambda e: self.open_rules(from_selected=True))
         m.AppendSeparator()
         self.add(m, "Desfazer envio\tCtrl+Shift+Z", lambda e: self.undo_send())
+        self.add(m, "Copiar código de verificação\tCtrl+Shift+F9", lambda e: self.copy_code())
         self.add(m, "Mensagens agendadas", lambda e: self.open_scheduled())
+        self.add(m, "Mensagens adiadas", lambda e: self.open_snoozed())
+        self.add(m, "Aguardando resposta", lambda e: self.open_awaiting())
         self.group_item = m.AppendCheckItem(wx.ID_ANY, i18n.tr("Agrupar por conversa\tCtrl+G"))
         self.group_item.Check(bool(self.setting("group_threads")))
         self.Bind(wx.EVT_MENU, self.on_toggle_group, self.group_item)
@@ -581,6 +591,7 @@ class MainFrame(app_lock.AppLockMixin, release_notes.ReleaseNotesMixin, offline.
     def shutdown(self):
         self.timer.Stop()
         self.reminder_timer.Stop()
+        self.drop_code_key()
         self.flush_pending_sends()
         self.flush_pending_moves()
         if getattr(self, "offline_timer", None) is not None:
@@ -649,6 +660,8 @@ class MainFrame(app_lock.AppLockMixin, release_notes.ReleaseNotesMixin, offline.
                 self.toast("Lembrete", item.get("title", "AudioMail"))
                 self.announce("Lembrete: %s" % item.get("title", ""))
         self.send_due_scheduled()
+        self.wake_due_snoozed()
+        self.check_awaiting()
 
     # ---- tempo real e verificacao ----
     def apply_timer(self):
@@ -759,6 +772,10 @@ class MainFrame(app_lock.AppLockMixin, release_notes.ReleaseNotesMixin, offline.
         else:
             self.contacts_from_headers(acc, new)
         self.note_inbox(acc, msgs)
+        back = {m["uid"] for m in new} & acc.returned
+        acc.returned -= back
+        new = [m for m in new if m["uid"] not in back]
+        self.note_replies(acc, new)
         quiet, rule_sounds = set(), {}
         if new:
             quiet, rule_sounds = self.apply_rules(acc, new)
@@ -769,6 +786,7 @@ class MainFrame(app_lock.AppLockMixin, release_notes.ReleaseNotesMixin, offline.
         if new:
             sound = next((rule_sounds[m["uid"]] for m in new if m["uid"] in rule_sounds), None)
             self.notify_new(acc, new, sound)
+            self.look_for_codes(acc, new)
         elif manual:
             text = "Nenhuma mensagem nova. %d não lidas.%s" % (acc.inbox_unread, suffix)
             self.toast("AudioMail", text)
@@ -778,6 +796,8 @@ class MainFrame(app_lock.AppLockMixin, release_notes.ReleaseNotesMixin, offline.
         title, text = mc.format_notification(new)
         if len(self.accounts) > 1:
             text = "%s (%s)" % (text, acc.email)
+        if self.setting("scam_warnings") and any(scam.sender_warning(m.get("from_raw")) for m in new):
+            text += ". " + i18n.tr("Atenção, possível golpe.")
         if self.locked:
             # bloqueado: não diz quem mandou nem o assunto, e a notificação não tem botões
             title = "AudioMail"
@@ -1416,6 +1436,9 @@ class MainFrame(app_lock.AppLockMixin, release_notes.ReleaseNotesMixin, offline.
             invite_line = self.invite_line(newest)
             if invite_line:
                 prefix = invite_line + ("\n" + prefix if prefix else "")
+            warning, risky = message_tools.scam_info(self, fulls)
+            if warning:
+                prefix = warning + ("\n" + prefix if prefix else "")
             text = mc.render_text(prefix, sections)
             self.SetStatusText("Mensagem aberta")
             dlg = ReadDialog(self, newest["subject"], text, attachments, self.announce,
@@ -1423,7 +1446,11 @@ class MainFrame(app_lock.AppLockMixin, release_notes.ReleaseNotesMixin, offline.
                              auto_translate=auto_translate, ai_summary=self.ai_summary,
                              links=links, unsubscribe=self.unsubscribe_action(acc, newest),
                              organize=True, flagged=bool(row.get("flagged")),
-                             invite_answer=self.can_answer_invite(acc, newest))
+                             invite_answer=self.can_answer_invite(acc, newest),
+                             risky=risky, add_reminder=self.add_reminder)
+            if warning and self.setting("speak"):
+                # depois de o leitor de tela falar o título da janela
+                wx.CallLater(1200, lambda: speech.speak(warning) if dlg else None)
             dlg.ShowModal()
             result, mailto = dlg.result, dlg.link_to_open
             dlg.Destroy()
@@ -1434,6 +1461,8 @@ class MainFrame(app_lock.AppLockMixin, release_notes.ReleaseNotesMixin, offline.
                 self.forward_full(newest)
             elif result == "archive":
                 self.archive_selected(rows=[row])
+            elif result == "snooze":
+                self.snooze_selected(rows=[row])
             elif result == "delete":
                 self.delete_selected(rows=[row])
             elif result == "star":
@@ -1529,8 +1558,12 @@ class MainFrame(app_lock.AppLockMixin, release_notes.ReleaseNotesMixin, offline.
         self.cfg["quick_replies"] = [dict(r) for r in replies]
         save_config(self.cfg)
 
+    def save_spell_language(self, tag):
+        self.cfg["spell_language"] = tag
+        save_config(self.cfg)
+
     def compose(self, to="", cc="", bcc="", subject="", body="", in_reply_to=None,
-                references=None, attachments=None, draft=None, add_signature=True):
+                references=None, attachments=None, draft=None, add_signature=True, follow_days=0):
         acc = self.active
         if not acc or not acc.client:
             return
@@ -1545,10 +1578,14 @@ class MainFrame(app_lock.AppLockMixin, release_notes.ReleaseNotesMixin, offline.
                             save_replies=self.save_quick_replies,
                             show_cc=self.setting("compose_show_cc"),
                             undo_seconds=int(self.setting("undo_send_seconds") or 0),
-                            ai=self.ai_summary)
+                            ai=self.ai_summary, follow_days=follow_days,
+                            spell={"language": self.setting("spell_language"),
+                                   "interface": self.setting("ui_language") or "pt",
+                                   "save": self.save_spell_language})
         dlg.ShowModal()
         result, outgoing, when, cc_shown = dlg.result, dlg.outgoing, dlg.when, dlg.cc_shown
         draft, typed = dlg.draft, dlg.fields()
+        follow_days, sent_id = dlg.follow_days, dlg.sent_id
         dlg.Destroy()
         if cc_shown != bool(self.setting("compose_show_cc")):
             self.cfg["compose_show_cc"] = cc_shown
@@ -1556,10 +1593,11 @@ class MainFrame(app_lock.AppLockMixin, release_notes.ReleaseNotesMixin, offline.
         if result in ("sent", "queued", "scheduled"):
             self.contacts_from_outgoing(outbox.from_fields(outgoing or typed))
         if result == "queued":
-            self.queue_send(acc, outbox.from_fields(outgoing), draft)
+            self.queue_send(acc, outbox.from_fields(outgoing), draft, follow_days)
         elif result == "scheduled":
-            self.schedule_send(acc, outbox.from_fields(outgoing), draft, when)
+            self.schedule_send(acc, outbox.from_fields(outgoing), draft, when, follow_days)
         if result == "sent":
+            self.await_reply(acc, outbox.from_fields(typed), sent_id, follow_days)
             self.announce("Mensagem enviada.", box=True)
         if result and acc is self.active and (self.folder_has("\\drafts")
                                               or self.folder_has("\\sent")):
@@ -1612,9 +1650,9 @@ class MainFrame(app_lock.AppLockMixin, release_notes.ReleaseNotesMixin, offline.
         threading.Thread(target=work, daemon=True).start()
 
     # ---- desfazer envio ----
-    def queue_send(self, acc, fields, draft):
+    def queue_send(self, acc, fields, draft, follow_days=0):
         seconds = int(self.setting("undo_send_seconds") or 0)
-        item = {"acc": acc, "fields": fields, "draft": draft}
+        item = {"acc": acc, "fields": fields, "draft": draft, "follow_days": follow_days}
         item["timer"] = wx.CallLater(seconds * 1000, self.send_pending, item)
         self.pending_sends.append(item)
         self.announce("Enviando em %d segundos. Para desfazer, Ctrl+Shift+Z." % seconds)
@@ -1634,15 +1672,18 @@ class MainFrame(app_lock.AppLockMixin, release_notes.ReleaseNotesMixin, offline.
             self.activate(item["acc"])
         self.compose(to=f["to"], cc=f["cc"], bcc=f["bcc"], subject=f["subject"], body=f["body"],
                      in_reply_to=f["in_reply_to"], references=f["references"],
-                     attachments=f["attachments"], draft=item["draft"], add_signature=False)
+                     attachments=f["attachments"], draft=item["draft"], add_signature=False,
+                     follow_days=item.get("follow_days", 0))
 
     def deliver(self, client, fields, draft):
-        client.send(*outbox.message_args(fields))
+        """Envia, apaga o rascunho e devolve o Message-ID da mensagem que saiu."""
+        sent_id = client.send(*outbox.message_args(fields))
         if draft:
             try:
                 client.delete_permanent(*draft)
             except Exception:
                 pass
+        return sent_id
 
     def send_pending(self, item):
         if item not in self.pending_sends:
@@ -1653,7 +1694,8 @@ class MainFrame(app_lock.AppLockMixin, release_notes.ReleaseNotesMixin, offline.
             self.send_failed(item, mc.MailError("A conta está desconectada."))
             return
 
-        def done(_):
+        def done(sent_id):
+            self.await_reply(acc, item["fields"], sent_id, item.get("follow_days", 0))
             self.announce("Mensagem enviada.")
             if acc is self.active and self.folder_has("\\sent"):
                 self.refresh()
@@ -1675,14 +1717,15 @@ class MainFrame(app_lock.AppLockMixin, release_notes.ReleaseNotesMixin, offline.
             self.pending_sends.remove(item)
             if item["acc"].client:
                 try:
-                    self.deliver(item["acc"].client, item["fields"], item["draft"])
+                    sent_id = self.deliver(item["acc"].client, item["fields"], item["draft"])
+                    self.await_reply(item["acc"], item["fields"], sent_id, item.get("follow_days", 0))
                 except Exception:
                     pass
 
     # ---- envio agendado ----
-    def schedule_send(self, acc, fields, draft, when):
+    def schedule_send(self, acc, fields, draft, when, follow_days=0):
         try:
-            self.scheduled.add(acc.email, fields, time.mktime(when.timetuple()), draft)
+            self.scheduled.add(acc.email, fields, time.mktime(when.timetuple()), draft, follow_days)
         except OSError as e:
             i18n.message_box("Não foi possível agendar: %s" % e, "Erro", wx.OK | wx.ICON_ERROR, self)
             return
@@ -1703,19 +1746,19 @@ class MainFrame(app_lock.AppLockMixin, release_notes.ReleaseNotesMixin, offline.
 
         def work():
             try:
-                self.deliver(client, item, item.get("draft"))
-                err = None
+                sent_id, err = self.deliver(client, item, item.get("draft")), None
             except Exception as e:
-                err = e
-            wx.CallAfter(done, err)
+                sent_id, err = None, e
+            wx.CallAfter(done, sent_id, err)
 
-        def done(err):
+        def done(sent_id, err):
             self.sending_scheduled.discard(item["id"])
             if not self:
                 return
             to = item.get("to") or item.get("cc") or item.get("bcc") or ""
             if err is None:
                 self.scheduled.remove(item["id"])
+                self.await_reply(acc, item, sent_id, item.get("follow_days", 0))
                 self.toast("Mensagem agendada enviada", "Para %s: %s" % (to, item.get("subject") or ""))
                 self.announce("Mensagem agendada enviada para %s." % to)
             else:
@@ -1753,7 +1796,8 @@ class MainFrame(app_lock.AppLockMixin, release_notes.ReleaseNotesMixin, offline.
             self.compose(to=item["to"], cc=item["cc"], bcc=item["bcc"], subject=item["subject"],
                          body=item["body"], in_reply_to=item["in_reply_to"],
                          references=item["references"], attachments=item["attachments"],
-                         draft=item.get("draft"), add_signature=False)
+                         draft=item.get("draft"), add_signature=False,
+                         follow_days=item.get("follow_days", 0))
         elif what == "cancel":
             def keep_draft():
                 acc.client.save_draft(*outbox.message_args(item), old=item.get("draft"))

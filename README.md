@@ -20,6 +20,9 @@ Cliente de e-mail para Windows (Gmail, Yahoo, iCloud, Zoho, UOL, BOL, Terra e ou
 - Escrever resposta com IA a partir de uma ideia, boletim falado da caixa (Ctrl+I), notificação com botões e assinatura por conta.
 - Lê sem internet as mensagens já abertas (guardadas no computador, criptografadas pelo Windows), e a lista de cada pasta abre na hora.
 - Convites de reunião com Aceitar, Talvez e Recusar, contatos e grupos, busca em todas as pastas, colar arquivos com Ctrl+V e imprimir.
+- Adiar mensagem (ela some e volta na hora marcada) e aviso quando ninguém responde no prazo.
+- Aviso de sinais de golpe, código de verificação falado e copiado com um atalho, e dados do boleto prontos para copiar.
+- Corretor ortográfico (F7) e feeds RSS com podcasts tocados dentro do programa.
 - Lembretes, calendário com feriados e chamados de suporte direto pelo programa.
 - Atualização automática conferida por SHA-256.
 
